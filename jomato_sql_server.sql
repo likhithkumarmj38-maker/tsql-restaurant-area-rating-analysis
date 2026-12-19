@@ -259,7 +259,7 @@ AS
 BEGIN
     PRINT 'Message: a new record has been inserted into the jomato table.';
 
-    -- also show which record was added
+     
     SELECT 'New record inserted' AS message,
            order_id,
            restaurant_name
