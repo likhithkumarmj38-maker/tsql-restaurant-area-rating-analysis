@@ -1,0 +1,145 @@
+JOMATO RESTAURANT ANALYSIS - SQL ASSIGNMENT 3 (INTELLIPAAT)
+Tool: Microsoft SQL Server (T-SQL)
+Prepared by: Likhith
+
+----------------------------------------------------------------------
+1. DATASET
+----------------------------------------------------------------------
+- Source file: Jomato.csv
+- 7,104 restaurant records, 12 columns
+- Columns: OrderId, RestaurantName, RestaurantType, Rating, No.of.Rating,
+  AverageCost, OnlineOrder, TableBooking, CuisinesType, Area,
+  LocalAddress, Delivery time
+- Database created: jomato_db
+
+
+----------------------------------------------------------------------
+2. WHAT WAS DONE IN THE CODE (STEP BY STEP)
+----------------------------------------------------------------------
+
+STEP 1 - LOADING THE DATA
+- Created a raw (staging) table, jomato_raw, with every column as text so
+  the load does not fail on blanks or bad values.
+- Loaded the CSV with BULK INSERT using FORMAT = 'CSV' and FIELDQUOTE = '"'
+  so cuisines with commas inside (example: "Fast Food, Beverages") stay in
+  one column.
+- Checked the load with a row count (7,104 rows).
+
+STEP 2 - DATA CLEANING
+Problems checked in the raw data:
+- Blank values in Rating, AverageCost, CuisinesType and Area
+- Duplicate OrderId
+- Repeated restaurant names
+- Extra spaces in text columns
+
+Findings:
+- Rating missing in 68 rows
+- AverageCost missing in 57 rows
+- OrderId is unique, so no rows were removed
+- Restaurant names repeat because they are branches of the same chain,
+  so they were kept
+
+Cleaning actions:
+- Built a clean table, jomato, with proper data types and clean column
+  names (order_id, restaurant_name, rating, average_cost, etc.)
+- Removed extra spaces with LTRIM / RTRIM
+- Converted blank text to NULL using NULLIF
+- Converted numbers safely using TRY_CAST
+- Converted TableBooking and OnlineOrder from Yes/No to 1/0
+- Removed a hidden line-break character (CHAR(13)) from Delivery time
+- Missing Rating and AverageCost were kept as NULL (not replaced with 0 or
+  the mean), so they do not distort averages. AVG() skips NULLs.
+- Validated the clean table: total rows, null counts, min/max of rating
+  and delivery time
+
+Note on columns:
+- "Area" holds the smaller locality (example: Brigade Road) and
+  "LocalAddress" holds the wider area (example: HSR). The assignment asks
+  for "areas", so the Area column was used as given.
+
+
+----------------------------------------------------------------------
+3. QUESTION-WISE WORK AND RESULTS
+----------------------------------------------------------------------
+
+Q1 - STORED PROCEDURE: TABLE BOOKING
+What was done:
+- Created procedure sp_table_booking_restaurants
+- It shows restaurant name, type and cuisine where table_booking <> 0
+- Executed with EXEC
+Result:
+- 744 restaurants offer table booking (out of 7,104)
+- Most common types among them: Casual Dining (330), Fine Dining (67),
+  Casual Dining + Bar (65)
+
+Q2 - TRANSACTION: UPDATE AND ROLLBACK
+What was done:
+- Counted rows where cuisines_type = 'Cafe' before the update
+- BEGIN TRANSACTION, updated 'Cafe' to 'Cafeteria' (exact match only,
+  so values like "Cafe, Beverages" were not touched)
+- Checked the counts inside the transaction
+- ROLLBACK TRANSACTION to undo the change
+- Checked again after the rollback
+Result:
+- 85 rows have the cuisine exactly 'Cafe'
+- After the update, 85 rows showed 'Cafeteria' and 0 showed 'Cafe'
+- After the rollback, 85 rows were back to 'Cafe' and 0 showed 'Cafeteria'
+  (the data is unchanged)
+
+Q3 - ROW NUMBER AND TOP 5 AREAS BY RATING
+What was done:
+- Calculated the average rating per area (restaurants with no rating
+  were excluded)
+- Used ROW_NUMBER() OVER (ORDER BY avg_rating DESC) to rank the areas
+- Kept the first 5
+Result (30 areas compared):
+  Row  Area            Restaurants   Avg rating
+  1    Brigade Road        464         3.68
+  2    Lavelle Road        141         3.63
+  3    Malleshwaram        402         3.63
+  4    Church Street        77         3.61
+  5    Indiranagar         452         3.59
+- The number of restaurants is shown next to each average so the reader
+  can see how many restaurants each average is based on.
+
+Q4 - WHILE LOOP (1 TO 50)
+What was done:
+- Declared a counter @i starting at 1
+- WHILE @i <= 50: inserted the number into a table variable and
+  increased the counter by 1
+- Selected all numbers at the end
+Result:
+- Numbers 1 to 50 displayed as one result (50 rows)
+
+Q5 - TOP RATING VIEW
+What was done:
+- Created view top_rating using the same logic as Q3
+  (average rating per area, ROW_NUMBER, TOP 5)
+- Anyone can reuse it with: SELECT * FROM top_rating;
+- Also created a second view, top_rating_restaurants, that stores the
+  top 5 individual restaurants by rating, only counting restaurants with
+  at least 100 ratings
+Result:
+- top_rating returns the same 5 areas as the Q3 table above
+
+Q6 - TRIGGER ON INSERT
+What was done:
+- Created trigger trg_after_jomato_insert on the jomato table
+  (AFTER INSERT)
+- It prints a message: "a new record has been inserted into the jomato
+  table" and shows the inserted order_id and restaurant name
+- Tested by inserting one dummy restaurant (order_id 99999) inside a
+  transaction, then rolled it back
+- Confirmed the test row was removed (0 rows returned for order_id 99999)
+Result:
+- The trigger fires on every new insert and the data stays clean after
+  the test
+
+
+----------------------------------------------------------------------
+4. SQL FEATURES USED
+----------------------------------------------------------------------
+BULK INSERT, staging table, TRY_CAST, NULLIF, LTRIM/RTRIM, REPLACE,
+CASE WHEN, GROUP BY, HAVING, AVG, COUNT, CTE (WITH), ROW_NUMBER(),
+TOP, stored procedure, transaction (BEGIN / ROLLBACK), WHILE loop,
+table variable, view, trigger with the inserted table.
